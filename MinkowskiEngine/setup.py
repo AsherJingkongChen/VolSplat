@@ -120,7 +120,6 @@ def _argparse(pattern, argv, is_flag=True, is_list=False):
 
 
 run_command("rm", "-rf", "build")
-run_command("pip", "uninstall", "MinkowskiEngine", "-y")
 
 # For cpu only build
 CPU_ONLY, argv = _argparse("--cpu_only", argv)
@@ -148,6 +147,7 @@ Extension = CUDAExtension
 extra_link_args = []
 include_dirs = []
 libraries = []
+library_dirs = []
 CC_FLAGS = []
 NVCC_FLAGS = []
 
@@ -197,23 +197,19 @@ if not (BLAS is False):  # False only when not set, str otherwise
     if not (BLAS_LIBRARY_DIRS is False):
         extra_link_args += [f"-Wl,-rpath,{BLAS_LIBRARY_DIRS}"]
 else:
-    # find the default BLAS library
-    import numpy.distutils.system_info as sysinfo
-
-    # Search blas in this order
-    for blas in BLAS_LIST:
-        if "libraries" in sysinfo.get_info(blas):
-            BLAS = blas
-            libraries += sysinfo.get_info(blas)["libraries"]
-            break
-    else:
-        # BLAS not found
-        raise ImportError(
-            ' \
-\nBLAS not found from numpy.distutils.system_info.get_info. \
-\nPlease specify BLAS with: python setup.py install --blas=openblas" \
-\nfor more information, please visit https://github.com/NVIDIA/MinkowskiEngine/wiki/Installation'
-        )
+    # PEP 517 builds cannot pass --blas and numpy.distutils is gone on
+    # Python 3.12, so take MKL from the build environment (PyPI mkl and
+    # mkl-include); the wheel ships only a versioned libmkl_rt
+    BLAS = "mkl"
+    prefix = Path(sys.prefix)
+    mkl_rt = sorted((prefix / "lib").glob("libmkl_rt.so.*"))
+    if not mkl_rt:
+        raise ImportError(f"BLAS not found: no libmkl_rt.so.* under {prefix / 'lib'}")
+    libraries.append(f":{mkl_rt[0].name}")
+    library_dirs.append(str(prefix / "lib"))
+    include_dirs.append(str(prefix / "include"))
+    CC_FLAGS.append("-DUSE_MKL")
+    NVCC_FLAGS.append("-DUSE_MKL")
 
 print(f"\nUsing BLAS={BLAS}")
 
@@ -313,6 +309,7 @@ ext_modules = [
         sources=[*[str(SRC_PATH / src_file) for src_file in SRC_FILES], *BIND_FILES],
         extra_compile_args={"cxx": CC_FLAGS, "nvcc": NVCC_FLAGS},
         libraries=libraries,
+        library_dirs=library_dirs,
     ),
 ]
 
@@ -320,8 +317,13 @@ ext_modules = [
 setup(
     name="MinkowskiEngine",
     version=find_version("MinkowskiEngine", "__init__.py"),
-    install_requires=["torch", "numpy"],
-    packages=["MinkowskiEngine", "MinkowskiEngine.utils", "MinkowskiEngine.modules"],
+    install_requires=["mkl", "numpy", "torch"],
+    packages=[
+        "MinkowskiEngine",
+        "MinkowskiEngine.utils",
+        "MinkowskiEngine.modules",
+        "MinkowskiEngineBackend",
+    ],
     package_dir={"MinkowskiEngine": "./MinkowskiEngine"},
     ext_modules=ext_modules,
     include_dirs=[str(SRC_PATH), str(SRC_PATH / "3rdparty"), *include_dirs],

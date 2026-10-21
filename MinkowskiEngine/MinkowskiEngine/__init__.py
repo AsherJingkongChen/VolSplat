@@ -48,6 +48,17 @@ if os.cpu_count() > 16 and "OMP_NUM_THREADS" not in os.environ:
 # Must be imported first to load all required shared libs
 import torch
 
+# The backend links the versioned libmkl_rt of PyPI mkl, which sits in the
+# environment's lib dir, outside the default loader path. Preload it by
+# soname with RTLD_LOCAL: the backend's dependency resolves to it, while
+# its BLAS symbols stay out of the global scope (RTLD_GLOBAL made a later
+# lightning import segfault)
+import ctypes
+from pathlib import Path
+
+for mkl_rt in sorted(Path(sys.prefix, "lib").glob("libmkl_rt.so.*"))[:1]:
+    ctypes.CDLL(str(mkl_rt))
+
 from diagnostics import print_diagnostics
 
 from MinkowskiEngineBackend._C import (
