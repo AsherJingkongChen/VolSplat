@@ -1,9 +1,13 @@
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal, Optional, List
 
 import torch
+from dacite import from_dict
 from einops import rearrange, repeat
+from hydra import compose, initialize_config_dir
 from jaxtyping import Float
+from omegaconf import OmegaConf
 from torch import Tensor, nn
 import MinkowskiEngine as ME
 import torch.nn.init as init
@@ -152,7 +156,38 @@ class EncoderVolSplat(Encoder[EncoderVolSplatCfg]):
 
         # Create Gaussian head
         self.gaussian_head = SparseGaussianHead(in_channels, num_gaussian_parameters)
-        
+
+    @classmethod
+    def from_pretrained(
+        cls,
+        path: str,
+        experiment: str = "re10k",
+        overrides: tuple[str, ...] = (
+            "model.encoder.lowest_feature_resolution=4",
+            "model.encoder.monodepth_vit_type=vitb",
+            "model.encoder.num_scales=2",
+            "model.encoder.supervise_intermediate_depth=false",
+            "model.encoder.upsample_factor=2",
+        ),
+    ) -> "EncoderVolSplat":
+        """Build the encoder of a released checkpoint under its experiment config.
+
+        The model overrides follow the README evaluation command of the
+        released RE10K checkpoint. The intermediate-depth branch only feeds a
+        training loss, so inference turns it off; the returned Gaussians do not
+        depend on it.
+        """
+        config_dir = Path(__file__).parents[3] / "config"
+        with initialize_config_dir(config_dir=str(config_dir), version_base=None):
+            cfg = compose(config_name="main", overrides=[f"+experiment={experiment}", *overrides])
+        encoder = cls(from_dict(EncoderVolSplatCfg, OmegaConf.to_container(cfg.model.encoder)))
+        state = torch.load(path, map_location="cpu", mmap=True, weights_only=False)["state_dict"]
+        encoder.load_state_dict(
+            {k.removeprefix("encoder."): v for k, v in state.items() if k.startswith("encoder.")},
+            strict=True,
+        )
+        return encoder.eval()
+
 
     def _sparse_to_batched(self, features, coordinates, batch_size, return_mask=False):
        
@@ -187,6 +222,8 @@ class EncoderVolSplat(Encoder[EncoderVolSplatCfg]):
             return batched_features, valid_mask
         return batched_features
 
+    # Upstream runs fp32 throughout, and MinkowskiEngine kernels take fp32 only
+    @torch.autocast("cuda", enabled=False)
     def forward(
         self,
         context: dict,
