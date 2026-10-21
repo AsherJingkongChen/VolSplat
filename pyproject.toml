@@ -1,0 +1,32 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools>=61.0", "wheel"]
+
+[project]
+dependencies = [
+    "colorspacious",
+    "dacite",
+    "e3nn",
+    "einops",
+    "hydra-core",
+    "jaxtyping",
+    "matplotlib",
+    "minkowskiengine",
+    "numpy",
+    "omegaconf",
+    "pillow",
+    "pytorch-lightning",
+    "scikit-video",
+    "scipy",
+    "torch",
+    "torchvision",
+    "tqdm",
+    "wandb",
+]
+name = "volsplat"
+requires-python = ">= 3.10"
+version = "0.0.1"
+
+[tool.setuptools.packages.find]
+include = ["volsplat*"]
+where = ["."]

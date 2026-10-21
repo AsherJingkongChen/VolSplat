@@ -119,7 +119,7 @@ wget https://huggingface.co/depth-anything/Depth-Anything-V2-Base/resolve/main/d
 Run the following command to train on RealEstate10K:
 
 ```bash
-python -m src.main +experiment=re10k \
+python -m volsplat.main +experiment=re10k \
 data_loader.train.batch_size=1 \
 'dataset.roots'='["datasets/re10k"]' \
 dataset.test_chunk_interval=10 \
@@ -140,7 +140,7 @@ checkpointing.pretrained_mvdepth=pretrained/pretrained_weights/gmflow-scale1-thi
 To train on ScanNet, we fine-tune the model pre-trained on RealEstate10K.
 
 ```bash
-python -m src.main +experiment=scannet \
+python -m volsplat.main +experiment=scannet \
 data_loader.train.batch_size=1 \
 'dataset.roots'='["datasets/scannet"]' \
 dataset.image_shape=[256,256] \
@@ -164,7 +164,7 @@ Ensure pre-trained or downloaded models are located in `/models`.
 ### RealEstate10K
 
 ```bash
-python -m src.main +experiment=re10k \
+python -m volsplat.main +experiment=re10k \
 data_loader.train.batch_size=1 \
 'dataset.roots'='["datasets/re10k"]' \
 dataset.test_chunk_interval=10 \
@@ -193,7 +193,7 @@ output_dir=outputs/volsplat-re10k-256x256-test
 We use the model trained on RealEstate10K (zero-shot) to evaluate on ACID.
 
 ```bash
-python -m src.main +experiment=acid \
+python -m volsplat.main +experiment=acid \
 data_loader.train.batch_size=1 \
 'dataset.roots'='["datasets/acid"]' \
 dataset.test_chunk_interval=10 \
