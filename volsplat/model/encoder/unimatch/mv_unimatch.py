@@ -12,6 +12,7 @@ from .matching import warp_with_pose_depth_candidates
 from .utils import mv_feature_add_position
 from .dpt_head import DPTHead
 from .ldm_unet.unet import UNetModel, AttentionBlock
+from ....dinov2.hub import backbones as dinov2_backbones
 from einops import rearrange
 
 
@@ -79,8 +80,10 @@ class MultiViewUniMatch(nn.Module):
 
         # monodepth
         encoder = vit_type  # can also be 'vitb' or 'vitl'
-        self.pretrained = torch.hub.load(
-            "facebookresearch/dinov2", "dinov2_{:}14".format(encoder)
+        # Vendored hub entry without weights: the checkpoint overwrites them,
+        # and torch.hub would fetch unpinned code and weights over the network
+        self.pretrained = getattr(dinov2_backbones, "dinov2_{:}14".format(encoder))(
+            pretrained=False
         )
 
         del self.pretrained.mask_token  # unused
